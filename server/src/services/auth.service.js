@@ -28,6 +28,18 @@ export async function login(email, password) {
   return { token, profile: await getProfile(publicUser) };
 }
 
+// Test accounts to show on the login page. Returns nothing unless the
+// server was explicitly started with SHOW_DEMO_ACCOUNTS=true, so a real
+// deployment never reveals accounts. The password comes from the server's
+// environment; it is not in the code or the repository.
+export async function getDemoAccounts() {
+  if (!env.showDemoAccounts || !env.seedUserPassword) return { accounts: [], password: null };
+  return {
+    accounts: await userRepository.listAllWithOrganisation(),
+    password: env.seedUserPassword,
+  };
+}
+
 // What the frontend needs to render the shell: who is logged in, and their
 // organisation's branding and approval settings.
 export async function getProfile(user) {

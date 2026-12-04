@@ -5,8 +5,8 @@ A small web application for a fictional real-estate developer. Design uploads a 
 Two independent organisations (Alpha and Beta) run on one codebase.
 
 > **Status**
-> - **Live at https://65-0-206-141.sslip.io** (AWS EC2, Mumbai). Test account details are shared separately.
-> - All automated tests pass (39 unit/API tests, 8 browser tests).
+> - **Live at https://65-0-206-141.sslip.io** (AWS EC2, Mumbai). The login page lists the test accounts.
+> - All automated tests pass (40 unit/API tests, 8 browser tests).
 > - **OpenAI integration verified** with a real key (`gpt-4o-mini`) on the sample documents, locally and on the live server: it returns the three expected changes with evidence that matches the stored text. The automated tests use a scripted AI so they need no key.
 > - Hours spent: _to be filled in before submission_.
 
@@ -122,6 +122,7 @@ All configuration is read from `.env` in the project root (git-ignored). `.env.e
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT` | yes | Used by `docker-compose.yml` to create the database |
 | `DATABASE_URL` | yes | Connection string used by the server |
 | `JWT_SECRET` | yes | Signs login sessions; at least 32 random characters |
+| `SHOW_DEMO_ACCOUNTS` | no | Default `false`. When `true`, the login page lists the test accounts and their password. For demo deployments only |
 | `SEED_USER_PASSWORD` | for seeding | Password given to every seeded test account. Quote it if it contains `#` |
 | `OPENAI_API_KEY` | for AI | Server-side only. Never sent to the browser or committed |
 | `OPENAI_MODEL` | no | Default `gpt-4o-mini` |
@@ -146,6 +147,8 @@ Created by `npm run seed` from `server/config/organisations.json`. The password 
 | Alpha | Alpha Marketing | `marketing@alpha.test` | marketing | marketing |
 | Alpha | Alpha Sales | `sales@alpha.test` | sales | sales |
 | Beta | Beta Reviewer | `reviewer@beta.test` | reviewer | none |
+
+On the live demo the server is started with `SHOW_DEMO_ACCOUNTS=true`, so the login page lists these accounts with their password and a button to fill in the form. The setting is off by default, and the password is read from the server's environment, so no credential is in the code or the repository.
 
 Alpha Sales is an addition to the four accounts in the brief, so that Sales alerts can be demonstrated.
 
@@ -242,7 +245,7 @@ All routes are under `/api`. Errors always have the shape `{ "error": { "code", 
 Docker Postgres must be running. Tests never touch development data: they create and use a separate database, `changedesk_test`.
 
 ```bash
-cd server && npm test        # 20 API tests (Vitest + Supertest)
+cd server && npm test        # 21 API tests (Vitest + Supertest)
 cd client && npm test        # 19 store and component tests (Vitest + Testing Library)
 cd client && npm run e2e     # 8 browser tests (Playwright, uses installed Microsoft Edge)
 ```

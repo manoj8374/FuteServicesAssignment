@@ -12,6 +12,7 @@ import { testDatabaseUrl } from './testDatabaseUrl.js';
 process.env.NODE_ENV = 'test';
 process.env.DATABASE_URL = testDatabaseUrl();
 process.env.OPENAI_API_KEY = '';
+process.env.SHOW_DEMO_ACCOUNTS = 'false';
 process.env.S3_BUCKET = ''; // never a real bucket: files go to a temporary folder
 process.env.UPLOAD_DIR = path.join(os.tmpdir(), 'changedesk-test-uploads');
 

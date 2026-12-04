@@ -15,4 +15,6 @@ authRouter.post(
   asyncHandler(authController.login)
 );
 authRouter.post('/logout', authController.logout);
+// Public. Empty unless SHOW_DEMO_ACCOUNTS=true on the server.
+authRouter.get('/demo-accounts', asyncHandler(authController.demoAccounts));
 authRouter.get('/me', authenticate, asyncHandler(authController.me));

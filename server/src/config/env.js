@@ -40,6 +40,10 @@ export const env = {
   databaseUrl: required('DATABASE_URL'),
   jwtSecret,
   sessionHours: positiveInt('SESSION_HOURS', 8),
+  // Demo convenience, off by default: when true, the login page lists the
+  // seeded test accounts and their shared password.
+  showDemoAccounts: process.env.SHOW_DEMO_ACCOUNTS === 'true',
+  seedUserPassword: process.env.SEED_USER_PASSWORD || null,
   // Optional: without a key the app runs, and comparisons fail in a retryable way.
   openaiApiKey: process.env.OPENAI_API_KEY || null,
   openaiModel: process.env.OPENAI_MODEL || 'gpt-4o-mini',

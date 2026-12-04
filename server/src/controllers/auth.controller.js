@@ -27,6 +27,10 @@ export function logout(req, res) {
   res.status(204).end();
 }
 
+export async function demoAccounts(req, res) {
+  res.json(await authService.getDemoAccounts());
+}
+
 export async function me(req, res) {
   res.json(await authService.getProfile(req.user));
 }

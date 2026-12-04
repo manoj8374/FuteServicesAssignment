@@ -36,6 +36,7 @@ export function createFakeServices({ profile = profiles.alphaReviewer } = {}) {
       },
       logout: async () => null,
       me: async () => copy(profile),
+      demoAccounts: async () => ({ accounts: [], password: null }),
     },
 
     projects: {

@@ -29,6 +29,12 @@ describe('authentication', () => {
     expect(res.status).toBe(401);
   });
 
+  it('does not reveal test accounts unless the server opts in', async () => {
+    const res = await request(app).get('/api/auth/demo-accounts');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ accounts: [], password: null });
+  });
+
   it('rejects a wrong password', async () => {
     const res = await request(app)
       .post('/api/auth/login')

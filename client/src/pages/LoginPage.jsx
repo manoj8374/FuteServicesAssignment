@@ -1,7 +1,8 @@
 import { observer } from 'mobx-react-lite';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useStores } from '../stores/RootStore.js';
+import { capitalise } from '../utils/format.js';
 
 const LoginPage = observer(function LoginPage() {
   const { auth } = useStores();
@@ -9,6 +10,10 @@ const LoginPage = observer(function LoginPage() {
   const location = useLocation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+
+  useEffect(() => {
+    auth.loadDemoAccounts();
+  }, [auth]);
 
   // Where the user was heading before being asked to log in.
   const destination = location.state?.from ?? '/projects';
@@ -58,6 +63,37 @@ const LoginPage = observer(function LoginPage() {
           {auth.isSubmitting ? 'Logging in…' : 'Log in'}
         </button>
       </form>
+
+      {auth.demoAccounts.length > 0 && (
+        <section className="card login-card demo-accounts" aria-label="Test accounts">
+          <h2>Test accounts</h2>
+          <p className="muted">
+            Synthetic demo data. Every account uses the password <code>{auth.demoPassword}</code>.
+            Choose one to fill in the form.
+          </p>
+          <ul>
+            {auth.demoAccounts.map((account) => (
+              <li key={account.email}>
+                <div>
+                  <strong>{account.fullName}</strong>
+                  <span className="muted"> · {capitalise(account.role)}</span>
+                  <div className="muted">{account.email}</div>
+                </div>
+                <button
+                  type="button"
+                  className="button button-small"
+                  onClick={() => {
+                    setEmail(account.email);
+                    setPassword(auth.demoPassword);
+                  }}
+                >
+                  Use
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 });

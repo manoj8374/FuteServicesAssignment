@@ -19,6 +19,18 @@ export async function findById(id, db = pool) {
   return rows[0] ?? null;
 }
 
+// Every account with its organisation. Only used for the optional demo
+// account list on the login page (see auth.service.js).
+export async function listAllWithOrganisation(db = pool) {
+  const { rows } = await db.query(
+    `SELECT u.email, u.full_name AS "fullName", u.role, o.name AS "organisationName"
+       FROM users u
+       JOIN organisations o ON o.id = u.org_id
+      ORDER BY o.id, u.id`
+  );
+  return rows;
+}
+
 // Includes the password hash. Used only by the login flow.
 export async function findByEmailWithPassword(email, db = pool) {
   const { rows } = await db.query(

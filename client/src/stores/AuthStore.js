@@ -11,6 +11,8 @@ export class AuthStore {
   status = 'checking'; // 'checking' until the first session check finishes, then 'ready'
   isSubmitting = false;
   error = null;
+  demoAccounts = []; // test accounts offered on the login page, if the server enables it
+  demoPassword = null;
 
   constructor(root, authService) {
     this.root = root;
@@ -57,6 +59,19 @@ export class AuthStore {
       runInAction(() => {
         this.status = 'ready';
       });
+    }
+  }
+
+  // Optional: only returns accounts on a demo deployment.
+  async loadDemoAccounts() {
+    try {
+      const { accounts, password } = await this.authService.demoAccounts();
+      runInAction(() => {
+        this.demoAccounts = accounts;
+        this.demoPassword = password;
+      });
+    } catch {
+      // The login form works without the list.
     }
   }
 
