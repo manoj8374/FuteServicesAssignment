@@ -7,7 +7,7 @@ Two independent organisations (Alpha and Beta) run on one codebase.
 > **Status**
 > - **Live at https://65-0-206-141.sslip.io** (AWS EC2, Mumbai). Test account details are shared separately.
 > - All automated tests pass (39 unit/API tests, 8 browser tests).
-> - **The real OpenAI call has not been exercised yet** because no API key was available during the build. The integration is implemented and the automated tests use a scripted AI in its place. Without a key, a comparison fails with a clear message and stays retryable; once the key is added on the server, Retry runs it.
+> - **OpenAI integration verified** with a real key (`gpt-4o-mini`) on the sample documents, locally and on the live server: it returns the three expected changes with evidence that matches the stored text. The automated tests use a scripted AI so they need no key.
 > - Hours spent: _to be filled in before submission_.
 
 ## Contents
@@ -281,7 +281,7 @@ Beta was onboarded this way. It differs from Alpha by configuration only: a diff
 - **How:** one chat completion per comparison with a strict JSON schema ([`prompt.js`](server/src/ai/prompt.js)). The prompt tells the model to quote evidence word for word, to mark assumed impacts as inferred, and to treat document text as data, not instructions.
 - **Validation:** [`parseChanges.js`](server/src/ai/parseChanges.js) re-validates the reply and checks evidence against the stored text.
 - **Timeout:** 20 seconds, no automatic retries; a retry is a deliberate user action.
-- **Approximate cost:** the sample documents plus the prompt are about 500 input tokens and 400 output tokens per comparison. With `gpt-4o-mini` at roughly $0.15 per million input tokens and $0.60 per million output tokens, that is about $0.0003 per comparison. At the 20,000-character document cap, roughly $0.002. Check current pricing before relying on these figures.
+- **Approximate cost:** measured on the sample documents, one comparison uses about 650 input tokens and 350 output tokens and takes about 6 seconds. With `gpt-4o-mini` at roughly $0.15 per million input tokens and $0.60 per million output tokens, that is about $0.0003 per comparison. At the 20,000-character document cap, roughly $0.002. Check current pricing before relying on these figures.
 - **Preventing excessive usage:** 30 AI runs per user per hour; a document length cap; a pair of versions can only be compared once (failed runs are retried in place); token usage of each run is stored in `comparisons` for monitoring.
 - **Diagnosing a timeout:** the comparison row keeps the status, error message and attempt count, and the server logs the provider error.
 
@@ -322,7 +322,6 @@ Diagnosing an outage: `docker compose ps` shows container health, `logs app` sho
 
 ## Known limitations
 
-- **The real OpenAI call is unverified** (see Status).
 - **The database runs on the same instance as the app**, on a Docker volume, with no managed backups or failover. For production it would move to Amazon RDS; only `DATABASE_URL` changes.
 - **Single instance:** no load balancer or auto-scaling, and deployments cause a few seconds of downtime.
 - **The comparison runs inside the HTTP request.** For large documents or many users it should move to a background job queue.
