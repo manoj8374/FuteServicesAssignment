@@ -1,0 +1,15 @@
+.git
+**/node_modules
+**/dist
+.env
+.env.*
+docs
+sample-data
+server/uploads
+server/tests
+client/tests
+client/e2e
+client/test-results
+client/playwright-report
+*.log
+*.pem

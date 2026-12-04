@@ -1,0 +1,7 @@
+# Caddy terminates HTTPS and forwards everything to the app.
+# For a public hostname it obtains and renews a Let's Encrypt certificate
+# automatically, and redirects http:// to https://.
+{$SITE_ADDRESS} {
+	encode gzip
+	reverse_proxy app:4000
+}
