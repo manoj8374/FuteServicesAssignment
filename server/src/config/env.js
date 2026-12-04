@@ -26,6 +26,12 @@ if (jwtSecret.length < 32) {
 
 const nodeEnv = process.env.NODE_ENV || 'development';
 
+// S3 is optional. When a bucket is named, its region must be given too.
+const s3Bucket = process.env.S3_BUCKET || null;
+if (s3Bucket && !process.env.AWS_REGION) {
+  throw new Error('AWS_REGION must be set when S3_BUCKET is set.');
+}
+
 export const env = {
   nodeEnv,
   isProduction: nodeEnv === 'production',
@@ -38,6 +44,11 @@ export const env = {
   openaiApiKey: process.env.OPENAI_API_KEY || null,
   openaiModel: process.env.OPENAI_MODEL || 'gpt-4o-mini',
   aiTimeoutMs: positiveInt('AI_TIMEOUT_MS', 20000),
+  // Original uploaded files go to this S3 bucket; with no bucket they are
+  // written to uploadDir instead (local development and tests).
+  s3Bucket,
+  awsRegion: process.env.AWS_REGION || null,
+  uploadDir: process.env.UPLOAD_DIR || 'uploads',
   maxUploadBytes: positiveInt('MAX_UPLOAD_BYTES', 2 * 1024 * 1024),
   maxDocumentChars: positiveInt('MAX_DOCUMENT_CHARS', 20000),
 };

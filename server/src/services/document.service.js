@@ -4,6 +4,7 @@ import { env } from '../config/env.js';
 import { withTransaction } from '../db/transaction.js';
 import * as documentVersionRepository from '../repositories/documentVersion.repository.js';
 import * as projectRepository from '../repositories/project.repository.js';
+import { buildStorageKey, fileStorage } from '../storage/index.js';
 import { NotFoundError, ValidationError } from '../utils/errors.js';
 import { getProject } from './project.service.js';
 
@@ -75,30 +76,49 @@ export async function extractText(file) {
   return { mimeType, text };
 }
 
+// The original file goes to file storage (S3); the extracted text and the
+// file's storage key go to the database. Order matters:
+//   1. validate the file and the project (nothing stored yet);
+//   2. store the file;
+//   3. write the database row. If that fails, the stored file is removed,
+//      so a failed upload leaves nothing behind.
 export async function uploadVersion(user, projectId, file) {
   const { mimeType, text } = await extractText(file);
+  await getProject(user, projectId); // 404 before anything is stored
   const filename = path.basename(file.originalname).slice(0, 255);
 
-  const versionId = await withTransaction(async (db) => {
-    const project = await projectRepository.lockById(user.orgId, projectId, db);
-    if (!project) throw new NotFoundError('Project');
+  const storageKey = buildStorageKey(user.orgId, projectId, filename);
+  await fileStorage.save(storageKey, file.buffer, mimeType);
 
-    return documentVersionRepository.insert(
-      user.orgId,
-      {
-        projectId,
-        filename,
-        mimeType,
-        contentText: text,
-        // For TXT the stored text is the original; for PDF keep the bytes too.
-        originalFile: mimeType === PDF ? file.buffer : null,
-        uploadedBy: user.id,
-      },
-      db
-    );
-  });
+  let versionId;
+  try {
+    versionId = await withTransaction(async (db) => {
+      const project = await projectRepository.lockById(user.orgId, projectId, db);
+      if (!project) throw new NotFoundError('Project');
+
+      return documentVersionRepository.insert(
+        user.orgId,
+        { projectId, filename, mimeType, contentText: text, storageKey, uploadedBy: user.id },
+        db
+      );
+    });
+  } catch (err) {
+    await fileStorage.remove(storageKey);
+    throw err;
+  }
 
   return documentVersionRepository.findById(user.orgId, versionId);
+}
+
+// Returns a stream of the original uploaded file. The organisation check
+// happens in the database query, before storage is touched.
+export async function openOriginalFile(user, versionId) {
+  const location = await documentVersionRepository.findFileLocation(user.orgId, versionId);
+  if (!location) throw new NotFoundError('Document version');
+  if (!location.storageKey) throw new NotFoundError('Original file');
+
+  const stream = await fileStorage.openReadStream(location.storageKey);
+  return { stream, filename: location.filename, mimeType: location.mimeType };
 }
 
 export async function listVersions(user, projectId) {

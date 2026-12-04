@@ -85,6 +85,37 @@ describe('document upload', () => {
     expect(stored.body.version.uploadedByName).toBe('Alpha Designer');
   });
 
+  it('keeps the original file in storage and serves it back unchanged', async () => {
+    const app = createApp({ aiClient: fakeAi() });
+    const designer = await loginAs(app, 'designer@alpha.test');
+    const original = Buffer.from(V1_TEXT + '\n\n  trailing whitespace kept  \n');
+
+    const upload = await designer
+      .post(`/api/projects/${ids.alphaProjectId}/versions`)
+      .attach('file', original, 'brief v1.txt');
+    expect(upload.body.version.hasOriginalFile).toBe(true);
+    expect(upload.body.version).not.toHaveProperty('storageKey'); // stays server-side
+
+    const download = await designer
+      .get(`/api/versions/${upload.body.version.id}/file`)
+      .buffer(true)
+      .parse((res, done) => {
+        const chunks = [];
+        res.on('data', (chunk) => chunks.push(chunk));
+        res.on('end', () => done(null, Buffer.concat(chunks)));
+      });
+    expect(download.status).toBe(200);
+    expect(download.headers['content-type']).toMatch(/text\/plain/);
+    expect(download.headers['content-disposition']).toMatch(/attachment; filename="brief v1.txt"/);
+    expect(download.body.equals(original)).toBe(true); // byte-for-byte
+
+    // Other organisations and non-workflow roles cannot download it.
+    const beta = await loginAs(app, 'reviewer@beta.test');
+    const marketing = await loginAs(app, 'marketing@alpha.test');
+    expect((await beta.get(`/api/versions/${upload.body.version.id}/file`)).status).toBe(404);
+    expect((await marketing.get(`/api/versions/${upload.body.version.id}/file`)).status).toBe(403);
+  });
+
   it('rejects invalid files with a 400 and stores nothing', async () => {
     const app = createApp({ aiClient: fakeAi() });
     const designer = await loginAs(app, 'designer@alpha.test');

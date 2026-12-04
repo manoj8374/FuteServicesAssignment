@@ -58,6 +58,15 @@ projectRouter.post(
 export const versionRouter = Router();
 versionRouter.use(authenticate);
 
+// The original file, streamed from storage through the server so the same
+// organisation and role checks apply. The bucket itself is never public.
+versionRouter.get(
+  '/:id/file',
+  requireRole(...WORKFLOW_ROLES),
+  validate({ params: idParam }),
+  asyncHandler(projectController.downloadVersionFile)
+);
+
 versionRouter.get(
   '/:id',
   requireRole(...WORKFLOW_ROLES),

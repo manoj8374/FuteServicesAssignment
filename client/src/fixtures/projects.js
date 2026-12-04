@@ -20,6 +20,7 @@ export const versions = [
     charCount: V2_TEXT.length,
     uploadedAt: '2026-12-02T10:30:00.000Z',
     uploadedByName: 'Alpha Designer',
+    hasOriginalFile: true,
     contentText: V2_TEXT,
   },
   {
@@ -31,6 +32,7 @@ export const versions = [
     charCount: V1_TEXT.length,
     uploadedAt: '2026-12-01T10:00:00.000Z',
     uploadedByName: 'Alpha Designer',
+    hasOriginalFile: true,
     contentText: V1_TEXT,
   },
 ];

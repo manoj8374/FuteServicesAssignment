@@ -5,11 +5,15 @@
 //   * the AI client is scripted: the first call times out, later calls
 //     return the expected changes. That lets the tests exercise the
 //     failure-and-retry path without an OpenAI key.
+import os from 'node:os';
+import path from 'node:path';
 import { testDatabaseUrl } from './testDatabaseUrl.js';
 
 process.env.NODE_ENV = 'test';
 process.env.DATABASE_URL = testDatabaseUrl();
 process.env.OPENAI_API_KEY = '';
+process.env.S3_BUCKET = ''; // never a real bucket: files go to a temporary folder
+process.env.UPLOAD_DIR = path.join(os.tmpdir(), 'changedesk-test-uploads');
 
 // Imported after the environment is set, because config/env.js reads it on load.
 const { default: prepareTestDatabase } = await import('./globalSetup.js');

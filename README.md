@@ -5,7 +5,7 @@ A small web application for a fictional real-estate developer. Design uploads a 
 Two independent organisations (Alpha and Beta) run on one codebase.
 
 > **Status**
-> - Runs locally end to end; all automated tests pass (38 unit/API tests, 8 browser tests).
+> - Runs locally end to end; all automated tests pass (39 unit/API tests, 8 browser tests).
 > - **Not yet deployed to a cloud platform.** The app is built as one deployable service; see [Deployment](#deployment).
 > - **The real OpenAI call has not been exercised yet** because no API key was available during the build. The integration is implemented and the automated tests use a scripted AI in its place. Without a key, a comparison fails with a clear message and stays retryable.
 > - Hours spent: _to be filled in before submission_.
@@ -39,6 +39,7 @@ Node.js + Express
   routes -> controllers -> services -> repositories
         |                     |
         |                     +--> OpenAI API (server-side only)
+        |                     +--> S3 bucket (original uploaded files, private)
         v
 PostgreSQL 16 (Docker)
 ```
@@ -69,6 +70,7 @@ PostgreSQL 16 (Docker)
 │   │   ├── middleware/             authenticate, requireRole, validate, upload, rate limits, errors
 │   │   ├── routes/ controllers/ services/ repositories/
 │   │   ├── ai/                     OpenAI client, prompt + JSON schema, reply parser
+│   │   ├── storage/                original files: S3, or a local folder when no bucket is set
 │   │   └── validation/ utils/
 │   └── tests/                      API tests and the end-to-end test backend
 └── client/
@@ -119,6 +121,10 @@ All configuration is read from `.env` in the project root (git-ignored). `.env.e
 | `SEED_USER_PASSWORD` | for seeding | Password given to every seeded test account. Quote it if it contains `#` |
 | `OPENAI_API_KEY` | for AI | Server-side only. Never sent to the browser or committed |
 | `OPENAI_MODEL` | no | Default `gpt-4o-mini` |
+| `S3_BUCKET` | no | Private bucket for original uploaded files. If empty, files go to the local folder `UPLOAD_DIR` |
+| `AWS_REGION` | with `S3_BUCKET` | Region of the bucket |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | local only | Local development against S3. On EC2 these are left unset and the instance's IAM role is used |
+| `UPLOAD_DIR` | no | Default `uploads`; used only when `S3_BUCKET` is empty |
 | `AI_TIMEOUT_MS` | no | Default `20000` |
 | `PORT` | no | Default `4000` |
 | `SESSION_HOURS` | no | Default `8` |
@@ -143,7 +149,7 @@ Projects: Cedar Heights (Alpha) and Maple Court (Beta).
 
 ## Database schema
 
-The full schema is in [`server/migrations/001_init.sql`](server/migrations/001_init.sql) and [`002_comparison_last_attempt.sql`](server/migrations/002_comparison_last_attempt.sql). `npm run migrate` applies each file once and records it in `schema_migrations`.
+The full schema is in [`server/migrations/`](server/migrations/) (`001_init.sql`, then two small additions). `npm run migrate` applies each file once and records it in `schema_migrations`.
 
 ```
 organisations
@@ -164,7 +170,7 @@ departments   reference table: design, marketing, sales
 | `organisations` | Name, slug, branding (`brand_color`, `logo_text`) and approval settings |
 | `users` | Email, bcrypt hash, `role` (what the user may do), `department` (which alerts they receive) |
 | `projects` | Belongs to one organisation |
-| `document_versions` | Insert-only. Version number, filename, original text, original bytes for PDFs, uploader, timestamp |
+| `document_versions` | Insert-only. Version number, filename, extracted text, `storage_key` of the original file in S3, uploader, timestamp |
 | `comparisons` | Status (`pending`, `completed`, `failed`), error message, attempt count, model and token usage |
 | `changes` | Field, old and new value, evidence from both versions, `evidence_verified`, status |
 | `change_impacts` | Department, suggested action, `is_inferred` |
@@ -187,6 +193,7 @@ Integrity rules enforced by the database itself:
 | Roles enforced on the server | `requireRole(...)` middleware on each route; the approval service checks the role again |
 | Upload TXT or text PDF | Type decided by extension and confirmed against the file's bytes. Empty, binary, oversized, damaged and image-only files return a 400 with a clear message |
 | Versions kept | Each upload is a new row with the next version number, assigned under a row lock |
+| Original content stored | The extracted text is stored in the database. The original file is stored in a private, encrypted S3 bucket under a server-generated key, and downloaded only through the API after the organisation and role checks. If the database write fails, the stored file is removed |
 | Structured AI change summary | OpenAI structured output (strict JSON schema): old value, new value, evidence from both versions, affected departments, suggested action |
 | Uncertain or inferred impacts labelled | Each impact has `is_inferred`, shown as an "AI-inferred" label |
 | AI inventing a change | The server checks that each value and evidence quote appears in the stored document text. Anything else is stored but flagged "Unverified" to the reviewer. No-op "changes" are dropped. A human approves every change |
@@ -213,6 +220,7 @@ All routes are under `/api`. Errors always have the shape `{ "error": { "code", 
 | `GET /projects/:id/versions` | designer, reviewer | Version history |
 | `POST /projects/:id/versions` | designer | Upload a document (multipart field `file`) |
 | `GET /versions/:id` | designer, reviewer | One version with its stored text |
+| `GET /versions/:id/file` | designer, reviewer | Download the original uploaded file |
 | `GET /projects/:id/comparisons` | designer, reviewer | Comparisons for a project |
 | `POST /projects/:id/comparisons` | designer | Run the AI on two versions |
 | `GET /comparisons/:id` | designer, reviewer | Status, error and changes |
@@ -230,7 +238,7 @@ All routes are under `/api`. Errors always have the shape `{ "error": { "code", 
 Docker Postgres must be running. Tests never touch development data: they create and use a separate database, `changedesk_test`.
 
 ```bash
-cd server && npm test        # 19 API tests (Vitest + Supertest)
+cd server && npm test        # 20 API tests (Vitest + Supertest)
 cd client && npm test        # 19 store and component tests (Vitest + Testing Library)
 cd client && npm run e2e     # 8 browser tests (Playwright, uses installed Microsoft Edge)
 ```

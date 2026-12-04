@@ -74,6 +74,7 @@ a { color: var(--brand); }
   padding: 0.45rem 0.9rem; border-radius: 6px;
   border: 1px solid var(--border); background: var(--surface); color: var(--text);
 }
+a.button { text-decoration: none; display: inline-block; }
 .button:hover:not(:disabled) { border-color: var(--brand); }
 .button:disabled { opacity: 0.55; cursor: not-allowed; }
 .button-primary { background: var(--brand); border-color: var(--brand); color: #fff; }

@@ -18,6 +18,18 @@ export async function uploadVersion(req, res) {
   res.status(201).json({ version });
 }
 
+// Streams the original uploaded file as a download.
+export async function downloadVersionFile(req, res, next) {
+  const { stream, filename, mimeType } = await documentService.openOriginalFile(
+    req.user,
+    req.valid.params.id
+  );
+  res.type(mimeType);
+  res.attachment(filename); // Content-Disposition: attachment, safely encoded
+  stream.on('error', next);
+  stream.pipe(res);
+}
+
 export async function getVersion(req, res) {
   res.json({ version: await documentService.getVersion(req.user, req.valid.params.id) });
 }

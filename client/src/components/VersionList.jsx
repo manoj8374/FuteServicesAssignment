@@ -31,7 +31,7 @@ const VersionList = observer(function VersionList() {
                 <td>{version.filename}</td>
                 <td>{version.uploadedByName}</td>
                 <td>{formatDateTime(version.uploadedAt)}</td>
-                <td>
+                <td className="button-row">
                   <button
                     type="button"
                     className="button button-small"
@@ -39,6 +39,12 @@ const VersionList = observer(function VersionList() {
                   >
                     {openVersion?.id === version.id ? 'Hide' : 'View'}
                   </button>
+                  {/* The original file, served by the API after its access checks. */}
+                  {version.hasOriginalFile && (
+                    <a className="button button-small" href={`/api/versions/${version.id}/file`} download>
+                      Download
+                    </a>
+                  )}
                 </td>
               </tr>
             ))}

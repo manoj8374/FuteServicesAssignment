@@ -42,6 +42,13 @@ export class ConflictError extends AppError {
   }
 }
 
+// File storage (S3 or the local uploads folder) failed.
+export class StorageError extends AppError {
+  constructor(message = 'The file could not be stored. Nothing was saved; please try again.') {
+    super(502, 'STORAGE_FAILED', message);
+  }
+}
+
 // The AI provider failed, timed out or returned something unusable.
 export class AiError extends AppError {
   constructor(message, code = 'AI_FAILED', details) {
