@@ -1,0 +1,31 @@
+{
+  "name": "change-desk-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --env-file=../.env --watch src/index.js",
+    "start": "node src/index.js",
+    "migrate": "node --env-file=../.env src/db/migrate.js",
+    "seed": "node --env-file=../.env src/db/seed.js",
+    "test": "node --env-file=../.env node_modules/vitest/vitest.mjs run",
+    "e2e:server": "node --env-file=../.env tests/e2eServer.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^2.0.2",
+    "openai": "^4.104.0",
+    "pg": "^8.13.1",
+    "unpdf": "1.0.6",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "supertest": "^7.0.0",
+    "vitest": "^3.2.4"
+  }
+}
