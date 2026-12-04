@@ -9,3 +9,5 @@ test-results/
 playwright-report/
 uploads/
 !.env.production.example
+# Contains the test account password; shared directly, not through the repository
+Project_Change_Desk_Submission.pdf
