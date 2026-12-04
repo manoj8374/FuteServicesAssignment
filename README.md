@@ -5,9 +5,9 @@ A small web application for a fictional real-estate developer. Design uploads a 
 Two independent organisations (Alpha and Beta) run on one codebase.
 
 > **Status**
-> - Runs locally end to end; all automated tests pass (39 unit/API tests, 8 browser tests).
-> - **Not yet deployed to a cloud platform.** The app is built as one deployable service; see [Deployment](#deployment).
-> - **The real OpenAI call has not been exercised yet** because no API key was available during the build. The integration is implemented and the automated tests use a scripted AI in its place. Without a key, a comparison fails with a clear message and stays retryable.
+> - **Live at https://65-0-206-141.sslip.io** (AWS EC2, Mumbai). Test account details are shared separately.
+> - All automated tests pass (39 unit/API tests, 8 browser tests).
+> - **The real OpenAI call has not been exercised yet** because no API key was available during the build. The integration is implemented and the automated tests use a scripted AI in its place. Without a key, a comparison fails with a clear message and stays retryable; once the key is added on the server, Retry runs it.
 > - Hours spent: _to be filled in before submission_.
 
 ## Contents
@@ -56,8 +56,12 @@ PostgreSQL 16 (Docker)
 
 ```
 .
-├── docker-compose.yml        PostgreSQL
+├── docker-compose.yml        PostgreSQL for local development
+├── Dockerfile                production image: API + built frontend
+├── docker-compose.prod.yml   production stack: Caddy (HTTPS), app, PostgreSQL
+├── Caddyfile                 HTTPS reverse proxy configuration
 ├── .env.example              every environment variable, with placeholders
+├── .env.production.example   the same for the server
 ├── sample-data/              the three synthetic TXT documents from the brief
 ├── docs/screenshots/         backup screenshots of the main screens
 ├── server/
@@ -283,17 +287,44 @@ Beta was onboarded this way. It differs from Alpha by configuration only: a diff
 
 ## Deployment
 
-Not deployed yet. The application is prepared as a single service:
+Deployed on AWS in `ap-south-1` (Mumbai) as one EC2 instance running Docker Compose.
 
-1. `npm run build` in `client/` produces `client/dist`.
-2. The Express server serves `client/dist` when it exists, so the frontend and the API share one origin and the session cookie needs no cross-site configuration.
-3. Start with `npm start` in `server/` with `NODE_ENV=production` and the environment variables set on the platform (cookies become HTTPS-only).
-4. Point `DATABASE_URL` at a managed PostgreSQL instance and run `npm run migrate` and `npm run seed` once.
-5. `GET /api/health` is available as the platform health check.
+```
+Browser --HTTPS--> EC2 instance (t3.small, Ubuntu 24.04, Elastic IP)
+                     Docker Compose: docker-compose.prod.yml
+                     ├── caddy     ports 80/443, automatic Let's Encrypt certificate
+                     ├── app       this repository's Dockerfile: API + built frontend
+                     └── postgres  no published port, data on a Docker volume
+                          │
+                          ├──> S3 bucket (original uploads) via the instance's IAM role
+                          └──> OpenAI API
+```
+
+| Concern | How it is handled |
+|---|---|
+| HTTPS | Caddy obtains and renews a Let's Encrypt certificate. The hostname `65-0-206-141.sslip.io` resolves to the instance's Elastic IP, so no domain purchase is needed. HTTP redirects to HTTPS; the session cookie is HTTPS-only |
+| Network exposure | The security group allows 80 and 443 from anywhere and SSH only from the deployer's IP addresses. PostgreSQL and the app port are not published |
+| Secrets | A `.env` file on the instance with permissions `600`. The database password and `JWT_SECRET` were generated on the server and exist nowhere else. Nothing secret is in the image or the repository |
+| S3 access | An IAM role attached to the instance grants `PutObject`, `GetObject` and `DeleteObject` on the one bucket. There are no AWS keys on the server |
+| Database schema | The app container runs the migrations each time it starts |
+| App process | Runs as a non-root user; Docker restarts the containers after a crash or reboot; `GET /api/health` is the container health check |
+
+To deploy or update, on the instance:
+
+```bash
+# first time only: copy .env.production.example to .env, fill it in, chmod 600 .env
+docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml run --rm app node src/db/seed.js   # first time, or after editing organisations.json
+docker compose -f docker-compose.prod.yml logs -f app                        # diagnose problems
+```
+
+Diagnosing an outage: `docker compose ps` shows container health, `logs app` shows server and AI errors, and `/api/health` reports whether the database is reachable.
 
 ## Known limitations
 
-- **Not deployed, and the real OpenAI call is unverified** (see Status).
+- **The real OpenAI call is unverified** (see Status).
+- **The database runs on the same instance as the app**, on a Docker volume, with no managed backups or failover. For production it would move to Amazon RDS; only `DATABASE_URL` changes.
+- **Single instance:** no load balancer or auto-scaling, and deployments cause a few seconds of downtime.
 - **The comparison runs inside the HTTP request.** For large documents or many users it should move to a background job queue.
 - **Rate limits are held in memory**, so they reset on restart and are per server instance.
 - **A decision is final.** A change cannot be reopened after it is approved or rejected.
