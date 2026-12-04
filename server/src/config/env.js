@@ -19,6 +19,17 @@ function positiveInt(name, fallback) {
   return value;
 }
 
+// Like positiveInt, but 0 is allowed (used to switch a limit off).
+function nonNegativeInt(name, fallback) {
+  const raw = process.env[name];
+  if (raw === undefined || raw === '') return fallback;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < 0) {
+    throw new Error(`Environment variable ${name} must be 0 or a positive integer.`);
+  }
+  return value;
+}
+
 const jwtSecret = required('JWT_SECRET');
 if (jwtSecret.length < 32) {
   throw new Error('JWT_SECRET must be at least 32 characters.');
@@ -48,6 +59,8 @@ export const env = {
   openaiApiKey: process.env.OPENAI_API_KEY || null,
   openaiModel: process.env.OPENAI_MODEL || 'gpt-4o-mini',
   aiTimeoutMs: positiveInt('AI_TIMEOUT_MS', 20000),
+  // AI comparisons allowed per user per hour. 0 = no limit.
+  aiRunsPerHour: nonNegativeInt('AI_RUNS_PER_HOUR', 30),
   // Original uploaded files go to this S3 bucket; with no bucket they are
   // written to uploadDir instead (local development and tests).
   s3Bucket,

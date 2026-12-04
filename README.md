@@ -131,6 +131,7 @@ All configuration is read from `.env` in the project root (git-ignored). `.env.e
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | local only | Local development against S3. On EC2 these are left unset and the instance's IAM role is used |
 | `UPLOAD_DIR` | no | Default `uploads`; used only when `S3_BUCKET` is empty |
 | `AI_TIMEOUT_MS` | no | Default `20000` |
+| `AI_RUNS_PER_HOUR` | no | AI comparisons allowed per user per hour. Default `30`; `0` switches the limit off |
 | `PORT` | no | Default `4000` |
 | `SESSION_HOURS` | no | Default `8` |
 | `MAX_UPLOAD_BYTES` | no | Default 2 MB |
@@ -285,7 +286,7 @@ Beta was onboarded this way. It differs from Alpha by configuration only: a diff
 - **Validation:** [`parseChanges.js`](server/src/ai/parseChanges.js) re-validates the reply and checks evidence against the stored text.
 - **Timeout:** 20 seconds, no automatic retries; a retry is a deliberate user action.
 - **Approximate cost:** measured on the sample documents, one comparison uses about 650 input tokens and 350 output tokens and takes about 6 seconds. With `gpt-4o-mini` at roughly $0.15 per million input tokens and $0.60 per million output tokens, that is about $0.0003 per comparison. At the 20,000-character document cap, roughly $0.002. Check current pricing before relying on these figures.
-- **Preventing excessive usage:** 30 AI runs per user per hour; a document length cap; a pair of versions can only be compared once (failed runs are retried in place); token usage of each run is stored in `comparisons` for monitoring.
+- **Preventing excessive usage:** a configurable cap on AI runs per user per hour (`AI_RUNS_PER_HOUR`, default 30; set to `0` on the live demo so reviewers are never blocked); a document length cap; a pair of versions can only be compared once (failed runs are retried in place); token usage of each run is stored in `comparisons` for monitoring.
 - **Diagnosing a timeout:** the comparison row keeps the status, error message and attempt count, and the server logs the provider error.
 
 ## Deployment
