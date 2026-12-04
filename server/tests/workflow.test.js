@@ -207,6 +207,47 @@ describe('review workflow', () => {
   });
 });
 
+describe('unsupported AI changes', () => {
+  it('flags a change the documents do not support, blocks its approval, and allows rejection', async () => {
+    const invented = {
+      changes: [
+        {
+          field_name: 'Parking spaces',
+          old_value: '100',
+          new_value: '250',
+          evidence_old: 'Parking spaces: 100.',
+          evidence_new: 'Parking spaces: 250.',
+          impacts: [
+            { department: 'marketing', suggested_action: 'Advertise more parking.', is_inferred: true },
+          ],
+        },
+      ],
+    };
+    const app = createApp({ aiClient: fakeAi(invented) });
+    const comparison = await createComparison(app, ids.alphaProjectId);
+    const [change] = comparison.changes;
+    expect(change.evidenceVerified).toBe(false);
+
+    const reviewer = await loginAs(app, 'reviewer@alpha.test');
+    const marketing = await loginAs(app, 'marketing@alpha.test');
+    const url = `/api/changes/${change.id}/decision`;
+
+    const approval = await reviewer.post(url).send({ decision: 'approved', comment: 'Looks fine.' });
+    expect(approval.status).toBe(422);
+    expect(approval.body.error.code).toBe('UNVERIFIED_CHANGE');
+
+    // Nothing happened: still pending, no decision recorded, no feed entry, no alert.
+    expect((await reviewer.get('/api/changes?status=pending')).body.changes).toHaveLength(1);
+    expect((await reviewer.get('/api/decisions')).body.decisions).toEqual([]);
+    expect((await marketing.get('/api/changes/approved')).body.changes).toEqual([]);
+    expect((await marketing.get('/api/alerts')).body.alerts).toEqual([]);
+
+    const rejection = await reviewer.post(url).send({ decision: 'rejected', comment: 'Not in the documents.' });
+    expect(rejection.status).toBe(200);
+    expect(rejection.body.change.status).toBe('rejected');
+  });
+});
+
 describe('AI failure handling', () => {
   it('marks the comparison failed on timeout, keeps the uploads, and succeeds on retry', async () => {
     const failingApp = createApp({ aiClient: timingOutAi() });

@@ -31,6 +31,7 @@ describe('ChangeCard', () => {
   it('warns when the evidence could not be verified, and not otherwise', () => {
     const { unmount } = render(<ChangeCard change={unverifiedChange} />);
     expect(screen.getByText(/Unverified:/)).toBeInTheDocument();
+    expect(screen.getByText(/cannot be approved/)).toBeInTheDocument();
     unmount();
 
     render(<ChangeCard change={pendingFacadeChange} />);

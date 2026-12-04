@@ -27,7 +27,7 @@ export default function ChangeCard({ change, children }) {
       {!change.evidenceVerified && (
         <p className="message message-warning" role="note">
           <strong>Unverified:</strong> the AI's evidence was not found in the stored documents.
-          Check both versions before deciding.
+          This change cannot be approved; it can only be rejected.
         </p>
       )}
 

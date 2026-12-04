@@ -42,6 +42,17 @@ export class ConflictError extends AppError {
   }
 }
 
+// A change whose AI evidence is not in the stored documents cannot be approved.
+export class UnverifiedChangeError extends AppError {
+  constructor() {
+    super(
+      422,
+      'UNVERIFIED_CHANGE',
+      'This change cannot be approved: the evidence the AI gave was not found in the stored documents. Reject it instead.'
+    );
+  }
+}
+
 // File storage (S3 or the local uploads folder) failed.
 export class StorageError extends AppError {
   constructor(message = 'The file could not be stored. Nothing was saved; please try again.') {

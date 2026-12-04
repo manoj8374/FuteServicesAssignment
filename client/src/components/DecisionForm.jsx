@@ -52,7 +52,14 @@ const DecisionForm = observer(function DecisionForm({ change }) {
         </p>
       )}
       <div className="button-row">
-        <button type="button" className="button button-primary" disabled={busy} onClick={() => submit('approved')}>
+        {/* The server refuses to approve an unverified change; the button reflects that. */}
+        <button
+          type="button"
+          className="button button-primary"
+          disabled={busy || !change.evidenceVerified}
+          title={change.evidenceVerified ? undefined : 'Unverified changes cannot be approved'}
+          onClick={() => submit('approved')}
+        >
           Approve
         </button>
         <button type="button" className="button button-danger" disabled={busy} onClick={() => submit('rejected')}>

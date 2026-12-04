@@ -8,6 +8,7 @@ import {
   ConflictError,
   ForbiddenError,
   NotFoundError,
+  UnverifiedChangeError,
   ValidationError,
 } from '../utils/errors.js';
 
@@ -37,7 +38,8 @@ function alertMessage(change, impact) {
 
 // Approves or rejects one change. This is the only code path that can make
 // a change 'approved', and it does everything in one transaction:
-//   1. conditional update: pending -> approved/rejected (0 rows = stop)
+//   1. conditional update: pending -> approved/rejected (0 rows = stop).
+//      An unverified change can be rejected but never approved.
 //   2. write the decision record
 //   3. on approval, create one alert per affected department
 // If any step fails, none of it is saved.
@@ -64,6 +66,7 @@ export async function decide(user, changeId, { decision, comment }) {
     if (!updated) {
       const existing = await changeRepository.findById(user.orgId, changeId, db);
       if (!existing) throw new NotFoundError('Change');
+      if (existing.status === 'pending') throw new UnverifiedChangeError();
       throw new ConflictError(`This change was already ${existing.status}.`);
     }
 

@@ -6,7 +6,7 @@ Two independent organisations (Alpha and Beta) run on one codebase.
 
 > **Status**
 > - **Live at https://65-0-206-141.sslip.io** (AWS EC2, Mumbai). The login page lists the test accounts.
-> - All automated tests pass (40 unit/API tests, 8 browser tests).
+> - All automated tests pass (41 unit/API tests, 8 browser tests).
 > - **OpenAI integration verified** with a real key (`gpt-4o-mini`) on the sample documents, locally and on the live server: it returns the three expected changes with evidence that matches the stored text. The automated tests use a scripted AI so they need no key.
 > - **Hours spent:** approximately 5 hours.
 > - **Incomplete features:** none of the required features are incomplete. Trade-offs and omissions are listed under [Known limitations](#known-limitations).
@@ -203,9 +203,9 @@ Integrity rules enforced by the database itself:
 | Upload TXT or text PDF | Type decided by extension and confirmed against the file's bytes. Empty, binary, oversized, damaged and image-only files return a 400 with a clear message |
 | Versions kept | Each upload is a new row with the next version number, assigned under a row lock |
 | Original content stored | The extracted text is stored in the database. The original file is stored in a private, encrypted S3 bucket under a server-generated key, and downloaded only through the API after the organisation and role checks. If the database write fails, the stored file is removed |
-| Structured AI change summary | OpenAI structured output (strict JSON schema): old value, new value, evidence from both versions, affected departments, suggested action |
+| Structured AI change summary | OpenAI Structured Outputs: old value, new value, evidence from both versions, affected departments, suggested action. One Zod schema ([`schema.js`](server/src/ai/schema.js)) both constrains the model and re-validates its reply before anything is stored |
 | Uncertain or inferred impacts labelled | Each impact has `is_inferred`, shown as an "AI-inferred" label |
-| AI inventing a change | The server checks that each value and evidence quote appears in the stored document text. Anything else is stored but flagged "Unverified" to the reviewer. No-op "changes" are dropped. A human approves every change |
+| AI inventing a change | The server checks that each value and evidence quote appears in the stored document text. A change that fails the check is flagged "Unverified" and **cannot be approved**, only rejected; this is enforced in the approval SQL itself. No-op "changes" are dropped. The AI never approves anything: only a reviewer can |
 | Pending review, approve or reject with comment | Pending-review screen with a status filter; decisions with comments are kept in `decisions` and shown in Decision history |
 | Approval cannot be bypassed | One code path: `UPDATE changes SET status = ... WHERE id = ? AND org_id = ? AND status = 'pending'`. If it affects 0 rows nothing else happens. If 1 row, the decision and the alerts are inserted in the same transaction |
 | Only approved changes in the feed | The feed endpoint fixes `status = 'approved'` on the server. Marketing and Sales cannot read versions, comparisons or pending changes |
@@ -247,7 +247,7 @@ All routes are under `/api`. Errors always have the shape `{ "error": { "code", 
 Docker Postgres must be running. Tests never touch development data: they create and use a separate database, `changedesk_test`.
 
 ```bash
-cd server && npm test        # 21 API tests (Vitest + Supertest)
+cd server && npm test        # 22 API tests (Vitest + Supertest)
 cd client && npm test        # 19 store and component tests (Vitest + Testing Library)
 cd client && npm run e2e     # 8 browser tests (Playwright, uses installed Microsoft Edge)
 ```
@@ -283,8 +283,8 @@ Beta was onboarded this way. It differs from Alpha by configuration only: a diff
 ## AI usage and cost
 
 - **Where:** only [`server/src/ai/openaiClient.js`](server/src/ai/openaiClient.js) calls OpenAI. The key stays on the server.
-- **How:** one chat completion per comparison with a strict JSON schema ([`prompt.js`](server/src/ai/prompt.js)). The prompt tells the model to quote evidence word for word, to mark assumed impacts as inferred, and to treat document text as data, not instructions.
-- **Validation:** [`parseChanges.js`](server/src/ai/parseChanges.js) re-validates the reply and checks evidence against the stored text.
+- **How:** one chat completion per comparison using Structured Outputs, with the schema generated from the Zod definition in [`schema.js`](server/src/ai/schema.js). The prompt is in [`prompt.js`](server/src/ai/prompt.js). The prompt tells the model to quote evidence word for word, to mark assumed impacts as inferred, and to treat document text as data, not instructions.
+- **Validation:** [`parseChanges.js`](server/src/ai/parseChanges.js) re-validates the reply against the same schema and checks every evidence quote against the stored text. Unverified changes cannot be approved.
 - **Timeout:** 20 seconds, no automatic retries; a retry is a deliberate user action.
 - **Approximate cost:** measured on the sample documents, one comparison uses about 650 input tokens and 350 output tokens and takes about 6 seconds. With `gpt-4o-mini` at roughly $0.15 per million input tokens and $0.60 per million output tokens, that is about $0.0003 per comparison. At the 20,000-character document cap, roughly $0.002. Check current pricing before relying on these figures.
 - **Preventing excessive usage:** a configurable cap on AI runs per user per hour (`AI_RUNS_PER_HOUR`, default 30; set to `0` on the live demo so reviewers are never blocked); a document length cap; a pair of versions can only be compared once (failed runs are retried in place); token usage of each run is stored in `comparisons` for monitoring.
@@ -332,7 +332,7 @@ Diagnosing an outage: `docker compose ps` shows container health, `logs app` sho
 - **The comparison runs inside the HTTP request.** For large documents or many users it should move to a background job queue.
 - **Rate limits are held in memory**, so they reset on restart and are per server instance.
 - **A decision is final.** A change cannot be reopened after it is approved or rejected.
-- **Evidence verification is a literal text match.** If the AI reformats a value (for example `1200 sqm` for `1,200 sqm`) the change is flagged unverified even though it is real.
+- **Evidence verification is a literal text match.** If the AI reformats a value (for example `1200 sqm` for `1,200 sqm`) the change is flagged unverified even though it is real, and so cannot be approved. The designer would re-run the comparison on a new upload.
 - **PDF support is text only.** Scanned PDFs are rejected; there is no OCR.
 - **No user or organisation management screen.** Onboarding is done through the config file and seed script.
 - **No password reset, account lockout or multi-factor authentication.** Login is rate-limited by IP only.

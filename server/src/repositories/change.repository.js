@@ -104,14 +104,16 @@ export async function insertImpact(orgId, changeId, impact, db) {
   );
 }
 
-// The only statement that moves a change out of 'pending'. The status
-// condition makes it a no-op (returns false) if the change was already
-// decided, belongs to another organisation, or does not exist.
+// The only statement that moves a change out of 'pending'. Its conditions
+// make it a no-op (returns false) if the change was already decided, belongs
+// to another organisation, does not exist, or is being approved although its
+// evidence was never verified against the documents.
 export async function decideIfPending(orgId, changeId, newStatus, db) {
   const { rowCount } = await db.query(
     `UPDATE changes
         SET status = $3
-      WHERE id = $2 AND org_id = $1 AND status = 'pending'`,
+      WHERE id = $2 AND org_id = $1 AND status = 'pending'
+        AND ($3 <> 'approved' OR evidence_verified)`,
     [orgId, changeId, newStatus]
   );
   return rowCount === 1;

@@ -1,4 +1,6 @@
+import { zodResponseFormat } from 'openai/helpers/zod';
 import { DEPARTMENTS } from '../constants.js';
+import { aiReplySchema } from './schema.js';
 
 export const SYSTEM_PROMPT = `You compare two versions of a real-estate project brief and report what changed.
 
@@ -21,56 +23,6 @@ export function buildUserMessage(oldText, newText) {
   return `OLD VERSION:\n"""\n${oldText}\n"""\n\nNEW VERSION:\n"""\n${newText}\n"""`;
 }
 
-const nullableString = { type: ['string', 'null'] };
-
-// Sent to OpenAI as a strict structured-output schema, so the reply is
-// guaranteed to be JSON of this shape. parseChanges.js still re-validates it.
-export const RESPONSE_FORMAT = {
-  type: 'json_schema',
-  json_schema: {
-    name: 'change_summary',
-    strict: true,
-    schema: {
-      type: 'object',
-      additionalProperties: false,
-      required: ['changes'],
-      properties: {
-        changes: {
-          type: 'array',
-          items: {
-            type: 'object',
-            additionalProperties: false,
-            required: [
-              'field_name',
-              'old_value',
-              'new_value',
-              'evidence_old',
-              'evidence_new',
-              'impacts',
-            ],
-            properties: {
-              field_name: { type: 'string' },
-              old_value: nullableString,
-              new_value: nullableString,
-              evidence_old: nullableString,
-              evidence_new: nullableString,
-              impacts: {
-                type: 'array',
-                items: {
-                  type: 'object',
-                  additionalProperties: false,
-                  required: ['department', 'suggested_action', 'is_inferred'],
-                  properties: {
-                    department: { type: 'string', enum: DEPARTMENTS },
-                    suggested_action: { type: 'string' },
-                    is_inferred: { type: 'boolean' },
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
-    },
-  },
-};
+// Sent to OpenAI as a strict Structured Outputs schema, generated from the
+// same Zod schema that parseChanges.js validates the reply with.
+export const RESPONSE_FORMAT = zodResponseFormat(aiReplySchema, 'change_summary');
