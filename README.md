@@ -8,7 +8,8 @@ Two independent organisations (Alpha and Beta) run on one codebase.
 > - **Live at https://65-0-206-141.sslip.io** (AWS EC2, Mumbai). The login page lists the test accounts.
 > - All automated tests pass (40 unit/API tests, 8 browser tests).
 > - **OpenAI integration verified** with a real key (`gpt-4o-mini`) on the sample documents, locally and on the live server: it returns the three expected changes with evidence that matches the stored text. The automated tests use a scripted AI so they need no key.
-> - Hours spent: _to be filled in before submission_.
+> - **Hours spent:** approximately 5 hours.
+> - **Incomplete features:** none of the required features are incomplete. Trade-offs and omissions are listed under [Known limitations](#known-limitations).
 
 ## Contents
 
